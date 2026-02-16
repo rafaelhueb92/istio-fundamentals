@@ -1,6 +1,10 @@
 # Istio Fundamentals on AWS EKS
 
+<div align="center">
+
 ![Project art](./images/title.jpeg)
+
+</div>
 
 ## Overview
 
