@@ -6,7 +6,10 @@ resource "kubernetes_namespace_v1" "istio_system" {
   metadata {
     name = "istio-system"
   }
+  depends_on = [module.eks]
 }
+
+
 
 ################################################################################
 # Istio Base Chart
@@ -18,6 +21,8 @@ resource "helm_release" "istio_base" {
   chart      = "base"
   version    = local.istio_chart_version
   namespace  = kubernetes_namespace_v1.istio_system.metadata[0].name
+
+  timeout = 300
 
   depends_on = [module.eks]
 }
@@ -33,6 +38,9 @@ resource "helm_release" "istiod" {
   version    = local.istio_chart_version
   namespace  = kubernetes_namespace_v1.istio_system.metadata[0].name
 
+  timeout = 300
+  wait    = true
+
   set {
     name  = "meshConfig.accessLogFile"
     value = "/dev/stdout"
@@ -42,31 +50,27 @@ resource "helm_release" "istiod" {
 }
 
 ################################################################################
-# Istio Ingress Gateway
+# Istio Ingress
 ################################################################################
 
 resource "helm_release" "istio_ingressgateway" {
-  name       = "istio-ingress"
+  name       = "istio-ingressgateway"
   repository = local.istio_chart_url
   chart      = "gateway"
-  version    = local.istio_chart_version
-  namespace  = "istio-ingress"
+  namespace  = kubernetes_namespace_v1.istio_system.metadata[0].name
+
+  wait    = false
+  timeout = 600
 
   values = [
-    yamlencode({
-      labels = {
-        istio = "ingressgateway"
-      }
-      service = {
-        annotations = {
-          "service.beta.kubernetes.io/aws-load-balancer-type"            = "external"
-          "service.beta.kubernetes.io/aws-load-balancer-nlb-target-type" = "ip"
-          "service.beta.kubernetes.io/aws-load-balancer-scheme"          = "internet-facing"
-          "service.beta.kubernetes.io/aws-load-balancer-attributes"      = "load_balancing.cross_zone.enabled=true"
-        }
-      }
-    })
+    <<-EOF
+    service:
+      type: LoadBalancer
+      annotations:
+        service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    labels:
+        app: istio-ingressgateway
+        istio: ingressgateway
+    EOF
   ]
-
-  depends_on = [helm_release.istiod]
 }

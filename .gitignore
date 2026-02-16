@@ -25,3 +25,5 @@ override.tf.json
 .env
 .env.local
 *.log
+.terraform.tfstate.lock.info
+argo_psw
